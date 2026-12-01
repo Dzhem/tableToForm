@@ -96,13 +96,37 @@ def convert_to_pdf(docx_paths, out_dir):
     return pdfs
 
 
+def choose_template(default_path='output/template.docx'):
+    """
+    Выбирает шаблон docx: введённый путь или шаблон по умолчанию.
+    :param default_path: шаблон, который подставляется при пустом вводе
+    :return: путь до существующего docx
+    """
+    entered = input(
+        f'Введите путь до шаблона [{default_path}]: '
+    ).strip().strip('"\'')
+
+    path = Path(entered) if entered else Path(default_path)
+
+    if not path.is_file():
+        raise FileNotFoundError(f'Файл шаблона не найден: {path}')
+    if path.suffix.lower() != '.docx':
+        raise ValueError(f'Шаблон должен быть файлом .docx: {path}')
+
+    return path
+
+
 def main():
     """
 
     """
     path_xl = Path(input('Введите путь до таблицы с данными: '))
-    template_path = Path('template.docx')
+    template_path = choose_template()
     out_dir = Path('output')
+
+    if template_path.resolve().parent == out_dir.resolve():
+        print('Внимание: шаблон и результаты лежат в одной папке. '
+              'pdf перезапишут файлы с теми же именами.')
 
     contexts = readInfoFromBook(path_xl)
     if not contexts:

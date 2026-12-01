@@ -1,22 +1,119 @@
+import re
+import subprocess
+import tempfile
+from pathlib import *
+
 from docxtpl import DocxTemplate
-from fuctions import *
+
+from fuctions import readInfoFromBook, normalize_value
+
+NAME_COLUMN = 'ФИО'
+BAD_CHARS = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 
 
-path_xl = Path(input('Введите путь до таблицы с данными: '))
-contexts = readInfoFromBook(path_xl)
+def safe_name(value):
+    """
+    Делает из значения ячейки безопасное имя файла.
+    :param value: значение ячейки
+    :return: имя без расширения
+    """
+    name = BAD_CHARS.sub('', str(value))
+    name = re.sub(r'\s+', ' ', name).strip().rstrip('.')
+    return name[:80]
 
 
-# doc = DocxTemplate('template.docx')
+def build_names(contexts):
+    """
+    Формирует уникальные имена файлов: ФИО, а если его нет - номер строки.
+    :param contexts: список словарей по строкам таблицы
+    :return: список имён без расширения, в том же порядке
+    """
+    names = []
+    used = {}
+    for row_num, context in enumerate(contexts, start=1):
+        base = safe_name(context.get(NAME_COLUMN, '')) or f'грамота_{row_num}'
+        used[base] = used.get(base, 0) + 1
+        if used[base] > 1:
+            base = f'{base}_{used[base]}'
+        names.append(base)
+    return names
 
-# TODO: реализовать чтение заголовков колонок,
-#  элементы словаря context должны использовать эти заголовки
-# for row_num in range(sheet.nrows):
-#     row = sheet.row_values(row_num)
-#
-#     context = {}
-#     for ind, val in enumerate(row):
-#         context[str(f'col_{ind}')] = val
-#     print(context)
-#
-#     doc.render(context)
-#     doc.save(f'template{row_num}.docx')
+
+def render_documents(template_path, contexts, names, out_dir):
+    """
+    Рендерит по одному docx на строку таблицы.
+    :param template_path: путь до шаблона docx
+    :param contexts: список словарей по строкам таблицы
+    :param names: имена файлов без расширения
+    :param out_dir: папка для результатов
+    :return: список путей до созданных docx
+    """
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    paths = []
+    for name, context in zip(names, contexts):
+        doc = DocxTemplate(str(template_path))
+        doc.render({key: normalize_value(value) for key, value in context.items()})
+        path = out_dir / f'{name}.docx'
+        doc.save(str(path))
+        paths.append(path)
+    return paths
+
+
+def convert_to_pdf(docx_paths, out_dir):
+    """
+    Конвертирует весь пакет docx в pdf одним вызовом LibreOffice, затем удаляет docx.
+    :param docx_paths: список путей до docx
+    :param out_dir: папка, куда складываются pdf
+    :return: список путей до созданных pdf
+    """
+    if not docx_paths:
+        return []
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        result = subprocess.run(
+            ['libreoffice', '--headless', '--convert-to', 'pdf', '--outdir', str(tmp_dir)]
+            + [str(p) for p in docx_paths],
+            capture_output=True,
+            text=True,
+        )
+
+        pdfs = []
+        for path in docx_paths:
+            pdf_path = Path(tmp_dir) / f'{path.stem}.pdf'
+            if not pdf_path.exists():
+                raise RuntimeError(
+                    f'Не удалось сконвертировать {path.name} в PDF.\n{result.stderr.strip()}'
+                )
+            target = Path(out_dir) / pdf_path.name
+            pdf_path.replace(target)
+            pdfs.append(target)
+
+    for path in docx_paths:
+        path.unlink()
+    return pdfs
+
+
+def main():
+    """
+
+    """
+    path_xl = Path(input('Введите путь до таблицы с данными: '))
+    template_path = Path('template.docx')
+    out_dir = Path('output')
+
+    contexts = readInfoFromBook(path_xl)
+    if not contexts:
+        print('В таблице нет данных.')
+        return
+
+    names = build_names(contexts)
+    docx_paths = render_documents(template_path, contexts, names, out_dir)
+    pdfs = convert_to_pdf(docx_paths, out_dir)
+
+    print(f'Готово: {len(pdfs)} PDF в папке {out_dir.resolve()}')
+
+
+if __name__ == '__main__':
+    main()

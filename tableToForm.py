@@ -96,37 +96,58 @@ def convert_to_pdf(docx_paths, out_dir):
     return pdfs
 
 
-def choose_template(default_path='output/template.docx'):
+def choose_path(prompt, default_path, suffixes):
     """
-    Выбирает шаблон docx: введённый путь или шаблон по умолчанию.
-    :param default_path: шаблон, который подставляется при пустом вводе
-    :return: путь до существующего docx
+    Спрашивает путь до файла: пустой ввод берёт значение по умолчанию.
+    :param prompt: текст приглашения
+    :param default_path: путь, который подставляется при пустом вводе
+    :param suffixes: допустимые расширения файла (строка или кортеж)
+    :return: путь до существующего файла
     """
-    entered = input(
-        f'Введите путь до шаблона [{default_path}]: '
-    ).strip().strip('"\'')
+    if isinstance(suffixes, str):
+        suffixes = (suffixes,)
+
+    entered = input(f'{prompt} [{default_path}]: ').strip().strip('"\'')
 
     path = Path(entered) if entered else Path(default_path)
 
     if not path.is_file():
-        raise FileNotFoundError(f'Файл шаблона не найден: {path}')
-    if path.suffix.lower() != '.docx':
-        raise ValueError(f'Шаблон должен быть файлом .docx: {path}')
+        raise FileNotFoundError(f'Файл не найден: {path}')
+    if path.suffix.lower() not in suffixes:
+        raise ValueError(
+            f'Файл должен иметь расширение {", ".join(suffixes)}: {path}'
+        )
 
     return path
+
+
+def choose_table(default_path='test_data/sample.xlsx'):
+    """
+    Выбирает таблицу с данными.
+    :param default_path: таблица, которая подставляется при пустом вводе
+    :return: путь до существующей таблицы
+    """
+    return choose_path(
+        'Введите путь до таблицы с данными', default_path, ('.xlsx', '.xls', '.ods')
+    )
+
+
+def choose_template(default_path='test_data/template.docx'):
+    """
+    Выбирает шаблон docx.
+    :param default_path: шаблон, который подставляется при пустом вводе
+    :return: путь до существующего docx
+    """
+    return choose_path('Введите путь до шаблона', default_path, '.docx')
 
 
 def main():
     """
 
     """
-    path_xl = Path(input('Введите путь до таблицы с данными: '))
+    path_xl = choose_table()
     template_path = choose_template()
     out_dir = Path('output')
-
-    if template_path.resolve().parent == out_dir.resolve():
-        print('Внимание: шаблон и результаты лежат в одной папке. '
-              'pdf перезапишут файлы с теми же именами.')
 
     contexts = readInfoFromBook(path_xl)
     if not contexts:

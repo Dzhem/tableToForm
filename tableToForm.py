@@ -1,4 +1,5 @@
 import re
+import shutil
 import subprocess
 import tempfile
 from pathlib import *
@@ -87,7 +88,7 @@ def convert_to_pdf(docx_paths, out_dir):
                     f'Не удалось сконвертировать {path.name} в PDF.\n{result.stderr.strip()}'
                 )
             target = Path(out_dir) / pdf_path.name
-            pdf_path.replace(target)
+            shutil.move(str(pdf_path), str(target))
             pdfs.append(target)
 
     for path in docx_paths:

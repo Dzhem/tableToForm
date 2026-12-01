@@ -1,24 +1,25 @@
 from pathlib import *
-import xlrd
+from python_calamine import CalamineWorkbook
 
 
 def readInfoFromBook(path):
     """
-    :param path: Путь до xlsx файла с данными
+    :param path: Путь до файла с данными (xls, xlsx, ods)
     :return: список словарей, где ключ - название колонки, значение - значение ячейки по строкам
     """
-    book = xlrd.open_workbook(path)
-    sheet = book.sheet_by_index(0)
-    keys = sheet.row_values(0)
+    book = CalamineWorkbook.from_path(str(path))
+    sheet = book.get_sheet_by_index(0)
+    rows = sheet.to_python()
+    if not rows:
+        return []
+
+    keys = rows[0]
 
     info = []
-    for row_num in range(1, sheet.nrows):
-        row = sheet.row_values(row_num)
+    for row in rows[1:]:
         row_d = {}
-        for ind, val in enumerate(row):
-            row_d[str(keys[ind])] = val
+        for ind, key in enumerate(keys):
+            row_d[str(key)] = row[ind] if ind < len(row) else None
         info.append(row_d)
 
     return info
-
-

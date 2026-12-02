@@ -6,7 +6,7 @@ from pathlib import *
 
 from docxtpl import DocxTemplate
 
-from fuctions import readInfoFromBook, normalize_value
+from fuctions import readInfoFromBook, normalize_value, TableHeaderError
 
 NAME_COLUMN = 'ФИО'
 BAD_CHARS = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
@@ -27,17 +27,44 @@ def build_names(contexts):
     """
     Формирует уникальные имена файлов: ФИО, а если его нет - номер строки.
     :param contexts: список словарей по строкам таблицы
-    :return: список имён без расширения, в том же порядке
+    :return: (список имён без расширения, список сообщений об ошибочных именах)
     """
     names = []
+    messages = []
     used = {}
     for row_num, context in enumerate(contexts, start=1):
-        base = safe_name(context.get(NAME_COLUMN, '')) or f'грамота_{row_num}'
+        base = safe_name(context.get(NAME_COLUMN, ''))
+        if not base:
+            base = f'грамота_{row_num}'
+            messages.append(
+                f'Строка {row_num + 1}: пустое {NAME_COLUMN}, файл назван {base}'
+            )
         used[base] = used.get(base, 0) + 1
         if used[base] > 1:
             base = f'{base}_{used[base]}'
         names.append(base)
-    return names
+    return names, messages
+
+
+def validate_template(template_path, contexts):
+    """
+    Сверяет поля шаблона с колонками таблицы.
+    :param template_path: путь до шаблона docx
+    :param contexts: список словарей по строкам таблицы
+    :return: список сообщений об ошибках, пустой список - шаблон совпадает
+    """
+    template = DocxTemplate(str(template_path))
+    fields = {str(name).strip() for name in template.get_undeclared_template_variables()}
+
+    columns = set()
+    for context in contexts:
+        columns.update(context.keys())
+
+    problems = [f'В шаблоне поле «{f}», а в таблице такой колонки нет.'
+                for f in sorted(fields - columns)]
+
+    return problems
+
 
 
 def render_documents(template_path, contexts, names, out_dir):
@@ -145,16 +172,39 @@ def main():
     """
 
     """
-    path_xl = choose_table()
-    template_path = choose_template()
+    try:
+        path_xl = choose_table()
+        template_path = choose_template()
+    except (FileNotFoundError, ValueError) as error:
+        print(f'Ошибка: {error}')
+        return
+
     out_dir = Path('output')
 
-    contexts = readInfoFromBook(path_xl)
+    row_messages = []
+    try:
+        contexts = readInfoFromBook(path_xl, row_messages)
+    except TableHeaderError as error:
+        print(error)
+        return
+
+    for message in row_messages:
+        print(message)
+
     if not contexts:
         print('В таблице нет данных.')
         return
 
-    names = build_names(contexts)
+    problems = validate_template(template_path, contexts)
+    if problems:
+        print('Шаблон не совпадает с таблицей:')
+        print('\n'.join(problems))
+        return
+
+    names, name_messages = build_names(contexts)
+    for message in name_messages:
+        print(message)
+
     docx_paths = render_documents(template_path, contexts, names, out_dir)
     pdfs = convert_to_pdf(docx_paths, out_dir)
 

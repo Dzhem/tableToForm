@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tabletoform"
+version = "1.0.0"
+description = "Генератор грамот: таблица и шаблон Word на входе, PDF по каждой строке на выходе"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { file = "LICENSE" }
+authors = [
+    { name = "Дмитрий Жемчужнов" },
+]
+keywords = ["docx", "pdf", "certificates", "docxtpl", "libreoffice"]
+classifiers = [
+    "Programming Language :: Python :: 3.12",
+    "Environment :: Console",
+    "Natural Language :: Russian",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "docxtpl==0.20.2",
+    "Jinja2==3.1.6",
+    "lxml==6.2.1",
+    "MarkupSafe==3.0.4",
+    "python-docx==1.2.0",
+    "python-calamine==0.10.0",
+]
+
+[project.scripts]
+tabletoform = "tableToForm:main"
+
+[tool.setuptools]
+py-modules = ["tableToForm", "fuctions"]

@@ -123,6 +123,43 @@ def convert_to_pdf(docx_paths, out_dir):
     return pdfs
 
 
+def ensure_output_dir(out_dir):
+    """
+    Создаёт папку результатов, если её нет, и спрашивает согласие на перезапись.
+    :param out_dir: папка для результатов
+    :return: True, если можно писать в папку; False, если пользователь отказался
+    """
+    out_dir = Path(out_dir)
+
+    if not out_dir.exists():
+        out_dir.mkdir(parents=True)
+        return True
+
+    files = sorted(path for path in out_dir.iterdir() if path.is_file())
+    if not files:
+        return True
+
+    print(f'В папке {out_dir.resolve()} уже есть файлы: {len(files)}.')
+    for path in files[:10]:
+        print(f'  {path.name}')
+    if len(files) > 10:
+        print(f'  ... и ещё {len(files) - 10}')
+
+    print('При совпадении имён файлы будут перезаписаны, данные потеряются.')
+    try:
+        answer = input('Продолжить? [д/н]: ').strip().lower()
+    except EOFError:
+        answer = ''
+
+    if answer in ('д', 'да', 'y', 'yes'):
+        return True
+
+    print('Выполнение прервано: запись в существующую папку отменена.')
+    print(f'Освободите папку {out_dir.resolve()} или перенесите её файлы '
+          f'и запустите скрипт снова.')
+    return False
+
+
 def choose_path(prompt, default_path, suffixes):
     """
     Спрашивает путь до файла: пустой ввод берёт значение по умолчанию.
@@ -204,6 +241,9 @@ def main():
     names, name_messages = build_names(contexts)
     for message in name_messages:
         print(message)
+
+    if not ensure_output_dir(out_dir):
+        return
 
     docx_paths = render_documents(template_path, contexts, names, out_dir)
     pdfs = convert_to_pdf(docx_paths, out_dir)

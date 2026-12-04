@@ -185,7 +185,7 @@ def choose_path(prompt, default_path, suffixes):
     return path
 
 
-def choose_table(default_path='test_data/sample.xlsx'):
+def choose_table(default_path='data.xlsx'):
     """
     Выбирает таблицу с данными.
     :param default_path: таблица, которая подставляется при пустом вводе
@@ -196,7 +196,7 @@ def choose_table(default_path='test_data/sample.xlsx'):
     )
 
 
-def choose_template(default_path='test_data/template.docx'):
+def choose_template(default_path='template.docx'):
     """
     Выбирает шаблон docx.
     :param default_path: шаблон, который подставляется при пустом вводе

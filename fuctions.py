@@ -1,3 +1,4 @@
+import datetime
 from pathlib import *
 from python_calamine import CalamineWorkbook
 
@@ -93,6 +94,14 @@ def normalize_value(value):
     """
     if value is None:
         return ""
+    if isinstance(value, datetime.datetime):
+        if value.time() == datetime.time(0, 0):
+            return value.strftime('%d.%m.%Y')
+        return value.strftime('%d.%m.%Y %H:%M')
+    if isinstance(value, datetime.date):
+        return value.strftime('%d.%m.%Y')
+    if isinstance(value, datetime.time):
+        return value.strftime('%H:%M')
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
     if isinstance(value, float):
